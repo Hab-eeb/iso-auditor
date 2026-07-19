@@ -1,7 +1,7 @@
 import json
 from typing import List, Optional
 
-from app.schemas import Control, PredictedScope, Theme
+from app.schemas import Control, PredictedScope
 from app.services.llm_service import call_llm_json_with_fallback
 
 
@@ -30,6 +30,7 @@ Rules:
 - Use only the controls provided.
 - Do not invent control IDs.
 - Predict the most relevant themes and clauses from the policy text.
+- A policy can span multiple themes.
 - Keep the rationale short and practical.
 - Return JSON only.
 """.strip()
@@ -39,14 +40,14 @@ Available ISO 27002 controls:
 {json.dumps(control_reference, ensure_ascii=False)}
 
 Policy text:
-\"\"\"{policy_text[:12000]}\"\"\"
+\"\"\"{policy_text[:24000]}\"\"\"
 
 Return JSON in this format:
 {{
-  "predicted_themes": ["physical"],
-  "predicted_clauses": [7],
-  "predicted_control_ids": ["7.1", "7.2", "7.3"],
-  "rationale": "This document mainly discusses physical access, secure areas, and equipment protection."
+  "predicted_themes": ["organizational", "technological"],
+  "predicted_clauses": [5, 8],
+  "predicted_control_ids": ["5.1", "5.10", "8.12"],
+  "rationale": "This document discusses governance responsibilities and technical safeguards."
 }}
 """.strip()
 
@@ -66,19 +67,14 @@ def select_controls_by_themes(controls: List[Control], selected_themes: Optional
     selected_set = set(selected_themes)
     return [c for c in controls if c.theme in selected_set]
 
+
 def select_controls_by_inferred_scope(controls: List[Control], scope: PredictedScope) -> List[Control]:
-    predicted_ids = set(scope.predicted_control_ids)
-    selected = [c for c in controls if c.id in predicted_ids]
-
-    if selected:
-        return selected
-
-    predicted_themes = set(scope.predicted_themes)
-    if predicted_themes:
-        return [c for c in controls if c.theme in predicted_themes]
-
     predicted_clauses = set(scope.predicted_clauses)
-    if predicted_clauses:
-        return [c for c in controls if c.clause in predicted_clauses]
+    predicted_ids = set(scope.predicted_control_ids)
 
-    return controls
+    selected = [
+        c for c in controls
+        if c.clause in predicted_clauses or c.id in predicted_ids
+    ]
+
+    return selected or controls

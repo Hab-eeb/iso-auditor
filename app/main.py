@@ -5,7 +5,7 @@ from app.services.controls_loader import load_controls
 
 app = FastAPI(
     title="ISO 27002 Auditor API",
-    version="0.4.0",
+    version="0.5.0",
     description="Local backend for policy audit MVP"
 )
 

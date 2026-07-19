@@ -1,7 +1,7 @@
 from typing import Optional, List
 from fastapi import APIRouter, File, UploadFile, HTTPException, Form
 
-from app.schemas import AuditResponse, Theme, PredictedScope
+from app.schemas import AuditResponse, PredictedScope
 from app.services.pdf_service import extract_text_from_pdf, build_text_preview
 from app.services.controls_loader import load_controls
 from app.services.scope_service import (
@@ -9,10 +9,12 @@ from app.services.scope_service import (
     select_controls_by_themes,
     select_controls_by_inferred_scope,
 )
+from app.services.audit_service import assess_controls_against_policy, build_audit_summary
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
 VALID_THEMES = {"organizational", "people", "physical", "technological"}
+
 
 def normalize_selected_themes(selected_themes: Optional[List[str]]) -> Optional[List[str]]:
     if not selected_themes:
@@ -26,6 +28,7 @@ def normalize_selected_themes(selected_themes: Optional[List[str]]) -> Optional[
         cleaned.append(t)
 
     return list(dict.fromkeys(cleaned))
+
 
 @router.post("", response_model=AuditResponse)
 async def audit_file(
@@ -64,10 +67,9 @@ async def audit_file(
         )
 
     controls = load_controls()
+    normalized_themes = normalize_selected_themes(selected_themes)
 
     try:
-        normalized_themes = normalize_selected_themes(selected_themes)
-
         if normalized_themes:
             selected_controls = select_controls_by_themes(controls, normalized_themes)
             scope = PredictedScope(
@@ -80,11 +82,14 @@ async def audit_file(
             inferred_scope = infer_scope_from_policy(extracted_text, controls)
             selected_controls = select_controls_by_inferred_scope(controls, inferred_scope)
             scope = inferred_scope
-
-
-
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Scope inference failed: {str(e)}")
+
+    try:
+        assessments = assess_controls_against_policy(extracted_text, selected_controls)
+        summary = build_audit_summary(assessments)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Control assessment failed: {str(e)}")
 
     preview = build_text_preview(extracted_text)
 
@@ -99,5 +104,7 @@ async def audit_file(
         scope=scope,
         selected_controls_count=len(selected_controls),
         selected_controls=selected_controls,
-        message="PDF uploaded, text extracted, and policy scope determined successfully."
+        assessments=assessments,
+        summary=summary,
+        message="PDF uploaded, scope determined, and control assessments completed successfully."
     )
