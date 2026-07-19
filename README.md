@@ -258,21 +258,4 @@ DEEPSEEK_BASE_URL=https://api.deepseek.com
 LLM_MAX_RETRIES=3
 ```
 
-## Replit Deployment Plan
 
-Recommended flow:
-
-1. Push this repo to GitHub.
-2. Import the GitHub repo into Replit.
-3. Add environment variables in Replit Secrets.
-4. Run the backend with:
-
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-
-5. Share the deployed backend URL with the frontend teammate.
-
-## License
-
-Add your preferred license before publishing publicly.
