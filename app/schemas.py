@@ -27,4 +27,7 @@ class AuditInitResponse(BaseModel):
     filename: str
     content_type: str
     size_bytes: int
+    page_count: int
+    extracted_characters: int
+    preview: str
     message: str
