@@ -22,12 +22,17 @@ def normalize_selected_themes(selected_themes: Optional[List[str]]) -> Optional[
 
     cleaned = []
     for theme in selected_themes:
+        if theme is None:
+            continue
         t = theme.strip().lower()
+        if not t:
+            continue
         if t not in VALID_THEMES:
             raise HTTPException(status_code=400, detail=f"Invalid theme: {theme}")
         cleaned.append(t)
 
-    return list(dict.fromkeys(cleaned))
+    cleaned = list(dict.fromkeys(cleaned))
+    return cleaned or None
 
 
 @router.post("", response_model=AuditResponse)
